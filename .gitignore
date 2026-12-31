@@ -1,0 +1,22 @@
+# Environment & secrets (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# Python virtualenvs & caches
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/.pytest_cache/
+backend/.pytest_tmp/
+
+# Local runtime state
+backend/data/mock_state.json
+backend/data/mock-state-*.json
+
+# Frontend build & dependencies
+frontend/.next/
+frontend/node_modules/
+frontend/tsconfig.tsbuildinfo
