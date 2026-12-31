@@ -19,6 +19,7 @@ from app.golden import run_golden_tests
 from app.models import CaseFacts, EligibilityDecision, EligibilityStatus, SimulationRequest, SourceRecord, WorkflowAction
 from app.services.perception import PerceptionService
 from app.services.reconciliation import reconcile
+from app.services.sync import run_sync
 from app.services.workflow.four_eye import FourEyeManager, WorkflowError
 from app.store import case_bundle
 
@@ -26,6 +27,7 @@ PERCEPTION = PerceptionService()
 REPOSITORY = get_repository()
 ENGINE = RuleEngine()
 WORKFLOW = FourEyeManager(repository=REPOSITORY, signing_secret=settings.audit_signing_secret)
+LAST_SYNC: dict[str, object] | None = None
 
 # Seed only cases that have no persisted workflow. Existing events are replayed
 # from the append-only repository by FourEyeManager.
@@ -451,3 +453,28 @@ def workflow_reject(level: int, payload: LevelAction, principal: Principal = Dep
 @app.post("/api/simulator")
 def simulator(payload: SimulationRequest):
     return ENGINE.evaluate({"case_id": "SIMULATION", **payload.model_dump()})
+
+
+@app.post("/api/sync")
+def sync_feeds(principal: Principal = Depends(require_principal)) -> dict[str, object]:
+    global LAST_SYNC
+    if settings.auth_required and principal.role not in {"SYSTEM", "ADMIN"}:
+        raise HTTPException(403, "Only SYSTEM or ADMIN may trigger feed sync")
+    report = run_sync(repository=REPOSITORY)
+    LAST_SYNC = report
+    return report
+
+
+@app.get("/api/sync/status")
+def sync_status() -> dict[str, object]:
+    if LAST_SYNC is None:
+        return {"synced": False, "last_sync": None}
+    return {
+        "synced": True,
+        "synced_at": LAST_SYNC["synced_at"],
+        "cases_synced": LAST_SYNC["cases_synced"],
+        "total_records": LAST_SYNC["total_records"],
+        "conflicts_found": LAST_SYNC["conflicts_found"],
+        "sources": LAST_SYNC["sources"],
+        "warnings": LAST_SYNC["warnings"],
+    }

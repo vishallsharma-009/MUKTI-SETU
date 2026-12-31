@@ -117,6 +117,22 @@ export interface GoldenTestResult {
   actual: Record<string, unknown>;
 }
 
+export interface SyncSourceStatus {
+  status: "ok" | "unavailable";
+  records: number;
+  last_synced_at: string | null;
+  error?: string;
+}
+
+export interface SyncReport {
+  synced_at: string;
+  cases_synced: number;
+  total_records: number;
+  conflicts_found: number;
+  sources: Record<string, SyncSourceStatus>;
+  warnings: string[];
+}
+
 export interface CaseBundle {
   case: CaseRecord;
   prisoner: Prisoner;
@@ -411,4 +427,6 @@ export const api = {
       return DEFAULT_GOLDEN_RESULTS;
     }
   },
+  sync: () => post<SyncReport>("/api/sync", {}),
+  syncStatus: () => request<{ synced: boolean; synced_at?: string; cases_synced?: number; conflicts_found?: number; sources?: Record<string, SyncSourceStatus>; warnings?: string[] }>("/api/sync/status"),
 };

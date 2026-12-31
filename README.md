@@ -30,7 +30,7 @@ Policy lives in `backend/app/core/rules/section_479.yaml` (versioned: `2023-demo
 ## 🏗️ Architecture
 
 ```
-sih-hackathon-prototype/
+MUKTI-SETU/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                 # FastAPI app (upload, analyze, dashboard, workflow, simulator, golden-tests)
@@ -61,7 +61,7 @@ sih-hackathon-prototype/
 **Backend** (terminal 1):
 
 ```powershell
-cd C:\sih-hackathon-prototype\backend
+cd MUKTI-SETU\backend
 python -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 pip install -r requirements.txt
@@ -71,7 +71,7 @@ uvicorn app.main:app --reload
 **Frontend** (terminal 2):
 
 ```powershell
-cd C:\sih-hackathon-prototype\frontend
+cd MUKTI-SETU\frontend
 npm install
 npm run dev
 ```
@@ -134,6 +134,8 @@ Golden tests GT-01–GT-05 run in isolation (no OCR, no LLM, no DB):
 | POST | `/api/analyze` | Run the rule engine on facts |
 | POST | `/api/upload` | PDF/text → OCR + LLM classification |
 | POST | `/api/reconcile` | Truth Discovery across sources |
+| POST | `/api/sync` | Fetch mock CCTNS/e-Courts/e-Prisons feeds and reconcile |
+| GET | `/api/sync/status` | Latest feed sync status and source freshness |
 | GET | `/api/cases/{id}/proof-card` | Auditable evidence card |
 | GET/POST | `/api/cases/{id}/workflow` | Four-Eye actions (`verify`/`approve`/`reject`/…) |
 | POST | `/api/workflow/approve\|reject/{level}` | Spec-level workflow endpoints |

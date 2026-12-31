@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, ArrowUpRight, BadgeCheck, Bell, BookOpen, ChevronRight, CircleHelp,
-  Filter, LayoutDashboard, Menu, Search, ShieldCheck, Sparkles, UploadCloud, Users, X,
+  Filter, LayoutDashboard, Menu, RefreshCw, Search, ShieldCheck, Sparkles, UploadCloud, Users, X,
 } from "lucide-react";
 import Link from "next/link";
 import gsap from "gsap";
@@ -78,6 +78,8 @@ export default function Home() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isUserOpen, setIsUserOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
 
   const hero = useRef<HTMLDivElement>(null);
   const pipeline = useRef<HTMLDivElement>(null);
@@ -87,7 +89,27 @@ export default function Home() {
   useEffect(() => {
     reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     api.dashboard().then(setData).catch((err) => setError(err.message));
+    api.syncStatus().then((status) => {
+      if (status.synced && status.synced_at) {
+        setSyncNote(`Last sync: ${status.cases_synced ?? 0} cases · ${status.conflicts_found ?? 0} conflicts`);
+      }
+    }).catch(() => {});
   }, []);
+
+  async function handleSync() {
+    setSyncing(true);
+    setSyncNote(null);
+    try {
+      const report = await api.sync();
+      setSyncNote(`Synced ${report.cases_synced} cases · ${report.total_records} records · ${report.conflicts_found} conflicts`);
+      const fresh = await api.dashboard();
+      setData(fresh);
+    } catch (err) {
+      setSyncNote(err instanceof Error ? `Sync failed: ${err.message}` : "Sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   useEffect(() => {
     if (!topbar.current || reduceMotion.current) return;
@@ -305,10 +327,20 @@ export default function Home() {
             <p className="eyebrow">PRIORITY REVIEW QUEUE</p>
             <h2>Cases that need a decision.</h2>
           </div>
-          <button className="outline" onClick={() => setIsSearchOpen(true)}>
-            Search all cases <ChevronRight size={16} />
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <button className="outline" disabled={syncing} onClick={handleSync}>
+              <RefreshCw size={15} /> {syncing ? "Syncing…" : "Sync feeds"}
+            </button>
+            <button className="outline" onClick={() => setIsSearchOpen(true)}>
+              Search all cases <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
+        {syncNote && (
+          <p className="eyebrow" style={{ marginTop: "-10px", marginBottom: "14px", color: "var(--cyan)" }}>
+            {syncNote}
+          </p>
+        )}
 
         <div className="queue-toolbar">
           <div className="queue-search-wrap">

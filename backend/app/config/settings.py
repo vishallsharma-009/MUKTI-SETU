@@ -58,6 +58,12 @@ class Settings:
         require_db = bool(db_cfg.get("require_connection", False)) or mode == "CLOUD"
         auth_required = os.getenv("AUTH_REQUIRED", str(mode == "CLOUD")).strip().lower() in {"1", "true", "yes", "on"}
         token_secret = os.getenv("AUTH_TOKEN_SECRET", "dev-only-change-me").strip()
+        audit_secret = os.getenv("AUDIT_SIGNING_SECRET", token_secret).strip()
+        if mode == "CLOUD" and (
+            token_secret in {"", "dev-only-change-me"}
+            or audit_secret in {"", "dev-only-change-me"}
+        ):
+            raise RuntimeError("CLOUD mode requires non-default AUTH_TOKEN_SECRET and AUDIT_SIGNING_SECRET")
         origins = [origin.strip() for origin in os.getenv(
             "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
         ).split(",") if origin.strip()]
@@ -76,7 +82,7 @@ class Settings:
             truth_discovery_min_confidence=float(policy.get("truth_discovery_min_confidence", 0.85)),
             auth_required=auth_required,
             auth_token_secret=token_secret,
-            audit_signing_secret=os.getenv("AUDIT_SIGNING_SECRET", token_secret).strip(),
+            audit_signing_secret=audit_secret,
             allowed_origins=origins,
             clamav_socket=os.getenv("CLAMAV_SOCKET", "").strip() or None,
         )

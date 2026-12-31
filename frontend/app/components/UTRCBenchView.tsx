@@ -23,6 +23,7 @@ export function UTRCBenchView({ bundle }: { bundle: CaseBundle }) {
   const [prosecutorApproved, setProsecutorApproved] = useState(!record.punishable_by_death_or_life && !record.multiple_pending_cases);
   const [dlsaApproved, setDlsaApproved] = useState(true);
   const [personalBondOnly, setPersonalBondOnly] = useState(record.first_time_offender);
+  const [issuedMessage, setIssuedMessage] = useState<string | null>(null);
 
   const allApproved = judgeApproved && prosecutorApproved && dlsaApproved;
 
@@ -206,12 +207,22 @@ export function UTRCBenchView({ bundle }: { bundle: CaseBundle }) {
             className="primary"
             disabled={!allApproved}
             style={{ opacity: allApproved ? 1 : 0.6 }}
-            onClick={() => alert(`UTRC Order formally approved and sealed for ${prisoner.name} (${record.id}) under Section 479 BNSS.`)}
+            onClick={() =>
+              setIssuedMessage(
+                `Demo minute recorded locally for ${prisoner.name} (${record.id}) under Section 479 BNSS.`
+              )
+            }
           >
             <Award size={15} /> Issue UTRC Minute & Bond Order
           </button>
         </div>
       </div>
+
+      {issuedMessage && (
+        <div className="api-error ok" style={{ marginTop: "12px" }} role="status">
+          {issuedMessage}
+        </div>
+      )}
     </section>
   );
 }

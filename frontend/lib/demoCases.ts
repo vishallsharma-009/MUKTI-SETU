@@ -86,7 +86,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       levels: [
         {
           level: 1,
-          role: "Legal Aid Defense Counsel",
+          role: "Legal Officer",
           status: "APPROVED",
           actor: "Adv. K. Sundaram (DLSA Chennai)",
           note: "Verified FIR 221/2024 and remand order. 1/3 threshold met.",
@@ -94,7 +94,15 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
         },
         {
           level: 2,
-          role: "DLSA Secretary / Judicial Magistrate",
+          role: "Lawyer",
+          status: "PENDING",
+          actor: null,
+          note: null,
+          at: null,
+        },
+        {
+          level: 3,
+          role: "Judge",
           status: "PENDING",
           actor: null,
           note: null,
@@ -103,7 +111,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       ],
       current_level: 2,
       final_decision: "PENDING",
-      next_action: "Awaiting DLSA Secretary / Judicial Magistrate final Section 479 bond order",
+      next_action: "Awaiting Lawyer",
     },
     perception_info: {
       ocr_provider: "EasyOCR Engine (PyTorch)",
@@ -239,7 +247,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       levels: [
         {
           level: 1,
-          role: "Legal Aid Defense Counsel",
+          role: "Legal Officer",
           status: "REJECTED",
           actor: "Adv. S. Chatterjee (DLSA Kolkata)",
           note: "Ineligible due to Section 302 IPC life imprisonment bar.",
@@ -247,7 +255,15 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
         },
         {
           level: 2,
-          role: "DLSA Secretary / Judicial Magistrate",
+          role: "Lawyer",
+          status: "LOCKED",
+          actor: null,
+          note: null,
+          at: null,
+        },
+        {
+          level: 3,
+          role: "Judge",
           status: "LOCKED",
           actor: null,
           note: null,
@@ -400,7 +416,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       levels: [
         {
           level: 1,
-          role: "Legal Aid Defense Counsel",
+          role: "Legal Officer",
           status: "APPROVED",
           actor: "Adv. P. Deshmukh (DLSA Pune)",
           note: "Flagged 180-day delay attribution as court delay rather than accused delay.",
@@ -408,7 +424,15 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
         },
         {
           level: 2,
-          role: "DLSA Secretary / Judicial Magistrate",
+          role: "Lawyer",
+          status: "PENDING",
+          actor: null,
+          note: null,
+          at: null,
+        },
+        {
+          level: 3,
+          role: "Judge",
           status: "PENDING",
           actor: null,
           note: null,
@@ -417,7 +441,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       ],
       current_level: 2,
       final_decision: "PENDING",
-      next_action: "Judicial Magistrate determination on contested 180-day accused delay period.",
+      next_action: "Awaiting Lawyer",
     },
     perception_info: {
       ocr_provider: "EasyOCR Engine (PyTorch)",
@@ -536,12 +560,13 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
     workflow: {
       case_id: "CASE-2088",
       levels: [
-        { level: 1, role: "Legal Aid Defense Counsel", status: "APPROVED", actor: "Adv. R. Varma", note: "Verified", at: "2026-08-18T10:00:00Z" },
-        { level: 2, role: "DLSA Secretary / Judicial Magistrate", status: "PENDING", actor: null, note: null, at: null },
+        { level: 1, role: "Legal Officer", status: "APPROVED", actor: "Adv. R. Varma", note: "Verified", at: "2026-08-18T10:00:00Z" },
+        { level: 2, role: "Lawyer", status: "PENDING", actor: null, note: null, at: null },
+        { level: 3, role: "Judge", status: "PENDING", actor: null, note: null, at: null },
       ],
       current_level: 2,
       final_decision: "PENDING",
-      next_action: "Awaiting DLSA Secretary bond order issuance.",
+      next_action: "Awaiting Lawyer",
     },
     document_lines: [
       "IN THE COURT OF CHIEF JUDICIAL MAGISTRATE, LUCKNOW",
@@ -609,12 +634,13 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
     workflow: {
       case_id: "CASE-4471",
       levels: [
-        { level: 1, role: "Legal Aid Defense Counsel", status: "PENDING", actor: null, note: null, at: null },
-        { level: 2, role: "DLSA Secretary / Judicial Magistrate", status: "LOCKED", actor: null, note: null, at: null },
+        { level: 1, role: "Legal Officer", status: "PENDING", actor: null, note: null, at: null },
+        { level: 2, role: "Lawyer", status: "PENDING", actor: null, note: null, at: null },
+        { level: 3, role: "Judge", status: "PENDING", actor: null, note: null, at: null },
       ],
       current_level: 1,
       final_decision: "PENDING",
-      next_action: "Queued for automatic notice to DLSA on threshold maturity date (2026-09-16).",
+      next_action: "Awaiting Legal Officer",
     },
     document_lines: [
       "IN THE SPECIAL COURT AT RANCHI, JHARKHAND",
