@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Download, Search, UploadCloud, X } from "lucide-react";
+import { ArrowRight, Download, Plus, Search, UploadCloud, X } from "lucide-react";
 import { api, type CaseBundle } from "../../lib/api";
+import { DEMO_CASES } from "../../lib/demoCases";
 import { AppShell, SkeletonCard, StatusBadge } from "../components";
 
 const BAR_COLOR: Record<string, string> = {
@@ -56,16 +57,69 @@ function exportCsv(rows: CaseBundle[]) {
 }
 
 export default function ActiveCasesPage() {
-  const [cases, setCases] = useState<CaseBundle[] | null>(null);
+  const [cases, setCases] = useState<CaseBundle[]>(() => Object.values(DEMO_CASES));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [stateFilter, setStateFilter] = useState("ALL");
   const [offenderFilter, setOffenderFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState<SortKey>("progress_desc");
+  const [addOpen, setAddOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [addMessage, setAddMessage] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    prisoner_name: "",
+    age: "30",
+    gender: "Male",
+    prison_name: "",
+    district: "",
+    state: "Maharashtra",
+    fir_number: "",
+    sections: "IPC 379",
+    custody_start: "2024-06-01",
+    maximum_sentence_years: "3",
+    first_time_offender: true,
+    multiple_pending_cases: false,
+    punishable_by_death_or_life: false,
+  });
 
   useEffect(() => {
-    api.cases().then(setCases).catch(() => setCases([]));
+    api.cases().then(setCases).catch(() => {});
   }, []);
+
+  async function handleCreateCase(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setAddMessage(null);
+    try {
+      const created = await api.createCase({
+        prisoner_name: form.prisoner_name.trim(),
+        age: form.age ? Number(form.age) : null,
+        gender: form.gender,
+        prison_name: form.prison_name.trim(),
+        district: form.district.trim() || "Not provided",
+        state: form.state.trim() || "Not provided",
+        fir_number: form.fir_number.trim(),
+        sections: form.sections.split(",").map((s) => s.trim()).filter(Boolean),
+        custody_start: form.custody_start || null,
+        maximum_sentence_years: form.maximum_sentence_years ? Number(form.maximum_sentence_years) : null,
+        first_time_offender: form.first_time_offender,
+        multiple_pending_cases: form.multiple_pending_cases,
+        punishable_by_death_or_life: form.punishable_by_death_or_life,
+      });
+      setCases((prev) => [created, ...prev]);
+      setAddOpen(false);
+      setAddMessage(`Added ${created.case.id} (${created.prisoner.name}) — Status: ${created.decision.status}.`);
+      setForm({
+        ...form,
+        prisoner_name: "",
+        prison_name: "",
+        district: "",
+        fir_number: "",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const states = useMemo(() => {
     const unique = new Set((cases ?? []).map((b) => b.prisoner.state).filter(Boolean));
@@ -129,12 +183,88 @@ export default function ActiveCasesPage() {
           >
             <Download size={15} /> Export CSV
           </button>
+          <button type="button" className="ui-btn" onClick={() => setAddOpen(true)}>
+            <Plus size={15} /> Add Case
+          </button>
           <Link href="/upload" className="ui-btn ui-btn-primary">
             <UploadCloud size={15} /> Add via Intake
           </Link>
         </>
       }
     >
+      {addMessage && (
+        <div className="ui-alert ok" role="status">
+          <span>{addMessage}</span>
+        </div>
+      )}
+
+      {addOpen && (
+        <form className="ui-card" style={{ marginBottom: 20 }} onSubmit={handleCreateCase}>
+          <div className="ui-card-head">
+            <div>
+              <h2>Manual Case Intake</h2>
+              <p>Evaluated immediately by the deterministic Section 479 BNSS rule engine</p>
+            </div>
+            <button type="button" className="ui-btn ui-btn-sm" onClick={() => setAddOpen(false)}>
+              <X size={14} /> Close
+            </button>
+          </div>
+          <div className="form-grid">
+            <label className="form-field">
+              Prisoner Name *
+              <input required className="ui-input" value={form.prisoner_name} onChange={(e) => setForm({ ...form, prisoner_name: e.target.value })} placeholder="e.g. Rahul Verma" />
+            </label>
+            <label className="form-field">
+              FIR Number *
+              <input required className="ui-input" value={form.fir_number} onChange={(e) => setForm({ ...form, fir_number: e.target.value })} placeholder="e.g. FIR 112/2024" />
+            </label>
+            <label className="form-field">
+              Prison / Facility *
+              <input required className="ui-input" value={form.prison_name} onChange={(e) => setForm({ ...form, prison_name: e.target.value })} placeholder="e.g. Tihar Central Jail" />
+            </label>
+            <label className="form-field">
+              State
+              <input className="ui-input" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} placeholder="e.g. Delhi" />
+            </label>
+            <label className="form-field">
+              Sections (comma-separated)
+              <input className="ui-input" value={form.sections} onChange={(e) => setForm({ ...form, sections: e.target.value })} placeholder="IPC 379, IPC 411" />
+            </label>
+            <label className="form-field">
+              Custody Start Date
+              <input type="date" className="ui-input" value={form.custody_start} onChange={(e) => setForm({ ...form, custody_start: e.target.value })} />
+            </label>
+            <label className="form-field">
+              Max Sentence (years)
+              <input type="number" step="0.5" min="0.5" max="100" className="ui-input" value={form.maximum_sentence_years} onChange={(e) => setForm({ ...form, maximum_sentence_years: e.target.value })} />
+            </label>
+            <label className="form-field">
+              Age
+              <input type="number" min="18" max="120" className="ui-input" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
+            </label>
+            <div className="form-field full" style={{ gap: 8 }}>
+              <label className="form-check">
+                <input type="checkbox" checked={form.first_time_offender} onChange={(e) => setForm({ ...form, first_time_offender: e.target.checked })} />
+                First-time offender (1/3 threshold)
+              </label>
+              <label className="form-check">
+                <input type="checkbox" checked={form.multiple_pending_cases} onChange={(e) => setForm({ ...form, multiple_pending_cases: e.target.checked })} />
+                Multiple pending cases (S.479(2))
+              </label>
+              <label className="form-check">
+                <input type="checkbox" checked={form.punishable_by_death_or_life} onChange={(e) => setForm({ ...form, punishable_by_death_or_life: e.target.checked })} />
+                Punishable by death or life imprisonment
+              </label>
+            </div>
+          </div>
+          <div style={{ marginTop: 16, display: "flex", gap: 10 }}>
+            <button type="submit" className="ui-btn ui-btn-primary" disabled={saving}>
+              {saving ? "Saving…" : "Save & Evaluate Case"}
+            </button>
+            <button type="button" className="ui-btn" onClick={() => setAddOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
       {/* Search & Filters */}
       <div className="ui-toolbar">
         <div className="ui-search-box">

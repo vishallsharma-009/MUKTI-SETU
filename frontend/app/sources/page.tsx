@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BadgeCheck, Database, RefreshCw } from "lucide-react";
 import { api, type SyncCaseField, type SyncReport } from "../../lib/api";
+import { buildDemoSyncReport } from "../../lib/localRuleEngine";
 import { AppShell } from "../components";
 
 const SOURCE_META = [
@@ -13,7 +14,7 @@ const SOURCE_META = [
 ];
 
 export default function DataSourcesPage() {
-  const [report, setReport] = useState<SyncReport | null>(null);
+  const [report, setReport] = useState<SyncReport>(() => buildDemoSyncReport("2026-12-31T09:00:00.000Z"));
   const [statusOnly, setStatusOnly] = useState<{
     synced: boolean;
     synced_at?: string;
@@ -21,7 +22,17 @@ export default function DataSourcesPage() {
     conflicts_found?: number;
     sources?: SyncReport["sources"];
     warnings?: string[];
-  } | null>(null);
+  }>(() => {
+    const initial = buildDemoSyncReport("2026-12-31T09:00:00.000Z");
+    return {
+      synced: true,
+      synced_at: initial.synced_at,
+      cases_synced: initial.cases_synced,
+      conflicts_found: initial.conflicts_found,
+      sources: initial.sources,
+      warnings: initial.warnings,
+    };
+  });
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

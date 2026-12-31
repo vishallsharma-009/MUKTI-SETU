@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BadgeCheck, ShieldCheck } from "lucide-react";
 import { api, type CaseBundle, type Decision } from "../../lib/api";
+import { DEMO_CASES } from "../../lib/demoCases";
+import { evaluateSection479 } from "../../lib/localRuleEngine";
 import { AppShell, SkeletonCard, StatusBadge } from "../components";
 
 export default function EligibilityPage() {
   const [tab, setTab] = useState<"screened" | "check">("screened");
-  const [cases, setCases] = useState<CaseBundle[] | null>(null);
+  const [cases, setCases] = useState<CaseBundle[]>(() => Object.values(DEMO_CASES));
 
   // Live eligibility checker form state
   const [maxYears, setMaxYears] = useState(3);
@@ -18,12 +20,21 @@ export default function EligibilityPage() {
   const [deathOrLife, setDeathOrLife] = useState(false);
   const [delayDays, setDelayDays] = useState(0);
   const [delayConfirmed, setDelayConfirmed] = useState(false);
-  const [result, setResult] = useState<Decision | null>(null);
+  const [result, setResult] = useState<Decision>(() =>
+    evaluateSection479({
+      case_id: "SIMULATION",
+      maximum_sentence_years: 3,
+      detention_days: 400,
+      first_time_offender: true,
+      multiple_pending_cases: false,
+      punishable_by_death_or_life: false,
+    })
+  );
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.cases().then(setCases).catch(() => setCases([]));
+    api.cases().then(setCases).catch(() => {});
   }, []);
 
   async function runCheck(e: React.FormEvent) {

@@ -86,7 +86,15 @@ export default function UploadPage() {
               <strong>{busy ? "Analyzing document…" : fileName || "Drop a court order or prison register"}</strong>
               <span>
                 {fileSize
-                  ? `${(fileSize / (1024 * 1024)).toFixed(2)} MB · Processing OCR & Adjournment classification`
+                  ? `${(fileSize / (1024 * 1024)).toFixed(2)} MB · ${
+                      busy
+                        ? "Processing OCR & Adjournment classification"
+                        : error
+                        ? "Upload failed — check message below"
+                        : result
+                        ? "Analysis complete"
+                        : "Ready"
+                    }`
                   : "PDF, image or text · up to 20 MB"}
               </span>
               <input

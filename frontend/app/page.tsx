@@ -13,7 +13,9 @@ import {
   UploadCloud,
   Users,
 } from "lucide-react";
-import { api, type CaseBundle, type Dashboard, type SyncReport } from "../lib/api";
+import { api, buildDemoDashboard, isLiveBackendConfigured, type CaseBundle, type Dashboard, type SyncReport } from "../lib/api";
+import { DEMO_CASES } from "../lib/demoCases";
+import { buildDemoSyncReport } from "../lib/localRuleEngine";
 import { AppShell, SkeletonCard, StatusBadge } from "./components";
 
 const BAR_COLOR: Record<string, string> = {
@@ -26,8 +28,9 @@ const BAR_COLOR: Record<string, string> = {
 };
 
 export default function DashboardPage() {
-  const [data, setData] = useState<Dashboard | null>(null);
+  const [data, setData] = useState<Dashboard>(() => buildDemoDashboard(Object.values(DEMO_CASES)));
   const [error, setError] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncInfo, setSyncInfo] = useState<{
     synced: boolean;
@@ -35,10 +38,20 @@ export default function DashboardPage() {
     cases_synced?: number;
     conflicts_found?: number;
     sources?: SyncReport["sources"];
-  } | null>(null);
+  }>(() => {
+    const d = buildDemoSyncReport("2026-12-31T09:00:00.000Z");
+    return {
+      synced: true,
+      synced_at: d.synced_at,
+      cases_synced: d.cases_synced,
+      conflicts_found: d.conflicts_found,
+      sources: d.sources,
+    };
+  });
   const [syncMessage, setSyncMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
+    setDemoMode(!isLiveBackendConfigured());
     api.dashboard().then(setData).catch((err) => setError(err.message));
     api.syncStatus().then(setSyncInfo).catch(() => {});
   }, []);
@@ -110,6 +123,14 @@ export default function DashboardPage() {
         </>
       }
     >
+      {demoMode && (
+        <div className="ui-alert info" role="status">
+          <Database size={16} />
+          <span>
+            <b>Working Prototype · Synthetic Demo Data.</b> All Section 479 BNSS eligibility calculations, manual case intake, and feed conflict checks run locally. Connect a FastAPI backend via <code>NEXT_PUBLIC_API_URL</code> for server persistence.
+          </span>
+        </div>
+      )}
       {error && (
         <div className="ui-alert err" role="alert">
           <AlertTriangle size={16} />

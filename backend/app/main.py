@@ -144,11 +144,93 @@ def prisoners() -> list[dict[str, object]]:
     return REPOSITORY.get_prisoners()
 
 
+class CreateCaseRequest(BaseModel):
+    prisoner_name: str = Field(min_length=2)
+    age: int | None = Field(default=None, gt=0, le=120)
+    gender: str = "Not provided"
+    prison_name: str = Field(min_length=2)
+    district: str = "Not provided"
+    state: str = "Not provided"
+    fir_number: str = Field(min_length=1)
+    court: str = "Not provided"
+    sections: list[str] = []
+    custody_start: str | None = None
+    maximum_sentence_years: float | None = Field(default=None, gt=0, le=100)
+    first_time_offender: bool | None = None
+    multiple_pending_cases: bool = False
+    punishable_by_death_or_life: bool = False
+    next_hearing: str = "Not scheduled"
+
+
 @app.get("/api/cases")
 def list_cases() -> list[dict[str, object]]:
     all_cases = REPOSITORY.get_cases()
     bundles = [case_bundle(c["id"], repo=REPOSITORY) for c in all_cases]
     return [b for b in bundles if b is not None]
+
+
+@app.post("/api/cases", status_code=201)
+def create_case(payload: CreateCaseRequest) -> dict[str, object]:
+    suffix = uuid4().hex[:6].upper()
+    case_id = f"CASE-MAN-{suffix}"
+    prisoner_id = f"P-MAN-{suffix}"
+
+    prisoner = {
+        "id": prisoner_id,
+        "prison_number": prisoner_id,
+        "name": payload.prisoner_name.strip(),
+        "gender": payload.gender.strip() or "Not provided",
+        "age": payload.age,
+        "prison_name": payload.prison_name.strip(),
+        "district": payload.district.strip() or "Not provided",
+        "state": payload.state.strip() or "Not provided",
+        "risk": "Low",
+    }
+    REPOSITORY.save_prisoner(prisoner)
+
+    case = {
+        "id": case_id,
+        "prisoner_id": prisoner_id,
+        "fir_number": payload.fir_number.strip(),
+        "court": payload.court.strip() or "Not provided",
+        "sections": [s.strip() for s in payload.sections if s.strip()],
+        "custody_start": payload.custody_start or None,
+        "maximum_sentence_years": payload.maximum_sentence_years,
+        "first_time_offender": payload.first_time_offender,
+        "multiple_pending_cases": payload.multiple_pending_cases,
+        "punishable_by_death_or_life": payload.punishable_by_death_or_life,
+        "case_status": "Undertrial",
+        "next_hearing": payload.next_hearing,
+        "documents": 0,
+        "documents_list": [],
+    }
+    REPOSITORY.save_case(case)
+
+    decision: EligibilityDecision | None = None
+    if payload.custody_start and payload.maximum_sentence_years is not None and payload.first_time_offender is not None:
+        try:
+            facts = CaseFacts.model_validate({
+                "case_id": case_id,
+                "prisoner_id": prisoner_id,
+                "first_time_offender": payload.first_time_offender,
+                "multiple_pending_cases": payload.multiple_pending_cases,
+                "punishable_by_death_or_life": payload.punishable_by_death_or_life,
+                "maximum_sentence_years": payload.maximum_sentence_years,
+                "custody_start": date.fromisoformat(payload.custody_start),
+                "as_of_date": datetime.now(timezone.utc).date(),
+            })
+            decision = ENGINE.evaluate(facts)
+        except Exception:
+            decision = None
+
+    if decision is not None:
+        REPOSITORY.save_decision(case_id, decision.model_dump(mode="json"))
+
+    WORKFLOW.submit(case_id, actor="Manual intake", note="Case created via manual intake form", actor_role="SYSTEM")
+    bundle = case_bundle(case_id, repo=REPOSITORY)
+    assert bundle is not None
+    bundle["workflow"] = WORKFLOW.summary(case_id)
+    return bundle
 
 
 @app.get("/api/cases/{case_id}")
