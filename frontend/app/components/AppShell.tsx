@@ -167,7 +167,7 @@ export function AppShell({
               <small>Ruleset {health?.rule_version ?? "2023-demo-v1"}</small>
             </div>
           </div>
-          <p className="app-sidebar-note">Decision support only. Human approval is required for every case.</p>
+          <p className="app-sidebar-note">Working prototype (synthetic demo data). Human approval is required for every case.</p>
         </div>
       </aside>
 

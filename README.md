@@ -4,6 +4,8 @@
 
 MUKTI-SETU is **decision support, not an automated release system**: every result carries an auditable trace and requires human verification through a Four-Eye Review.
 
+- **Live Prototype:** https://mukti-setu.vercel.app *(synthetic demo data — connect a FastAPI backend via `NEXT_PUBLIC_API_URL` for full server persistence, OCR, and Groq LLM)*
+
 ## 🧠 The design: Neuro-Symbolic
 
 | Layer | Role | Tech |
