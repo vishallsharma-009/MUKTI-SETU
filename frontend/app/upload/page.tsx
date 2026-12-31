@@ -199,7 +199,7 @@ export default function UploadPage() {
                       <span>ZONE 2: STATUTORY RULE ENGINE — 100% DETERMINISTIC · BNSS S.479</span>
                     </div>
                     <span className="deterministic-pill">
-                      Deterministic Execution · YAML Rules v2024.1
+                      Deterministic Execution · YAML Rules v2023-demo-v1
                     </span>
                   </div>
 

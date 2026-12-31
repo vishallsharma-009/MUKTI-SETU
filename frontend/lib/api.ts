@@ -371,12 +371,13 @@ export const api = {
       return {
         case_id: id,
         levels: [
-          { level: 1, role: "Legal Aid Defense Counsel", status: "PENDING" as const, actor: null, note: null, at: null },
-          { level: 2, role: "DLSA Secretary / Judicial Magistrate", status: "LOCKED" as const, actor: null, note: null, at: null },
+          { level: 1, role: "Legal Officer", status: "PENDING" as const, actor: null, note: null, at: null },
+          { level: 2, role: "Lawyer", status: "PENDING" as const, actor: null, note: null, at: null },
+          { level: 3, role: "Judge", status: "PENDING" as const, actor: null, note: null, at: null },
         ],
         current_level: 1,
         final_decision: "PENDING" as const,
-        next_action: "Verification required by Legal Aid Defense Counsel",
+        next_action: "Awaiting Legal Officer",
         events: [],
       };
     }

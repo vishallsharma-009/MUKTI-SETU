@@ -5,6 +5,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -177,6 +178,7 @@ class PostgresRepository:
         import psycopg  # local import: optional dependency
 
         self._url = url
+        self._lock = threading.Lock()
         self._conn = psycopg.connect(url, connect_timeout=4)
         self._conn.autocommit = True
         self._fallback_mock = MockRepository()
@@ -215,17 +217,15 @@ class PostgresRepository:
     @property
     def available(self) -> bool:
         try:
-            with self._conn.cursor() as cur:
+            with self._lock, self._conn.cursor() as cur:
                 cur.execute("SELECT 1")
             return True
         except Exception:  # pragma: no cover - degraded path
             return False
 
     def _write(self, sql: str, params: tuple[Any, ...] = ()) -> None:
-        if not self.available:
-            return
         try:
-            with self._conn.cursor() as cur:
+            with self._lock, self._conn.cursor() as cur:
                 cur.execute(sql, params)
         except Exception as exc:  # pragma: no cover - best-effort persistence
             logger.warning("Postgres write skipped: %s", exc)
@@ -316,7 +316,7 @@ class PostgresRepository:
         if not self.available:
             return []
         try:
-            with self._conn.cursor() as cur:
+            with self._lock, self._conn.cursor() as cur:
                 cur.execute(
                     "SELECT action, actor, actor_role, note, created_at, previous_event_hash, event_hash, signature "
                     "FROM workflow_events WHERE case_id = %s ORDER BY created_at, id",

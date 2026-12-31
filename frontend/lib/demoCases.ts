@@ -39,7 +39,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       days_remaining: 0,
       progress_percent: 112,
       excluded_delay_days: 0,
-      rule_version: "2024.1",
+      rule_version: "2023-demo-v1",
       legal_basis: "Section 479(1) First Proviso BNSS",
       reasons: [
         "First-time offender has completed 412 days in custody, exceeding the 1/3 statutory threshold (365 days) for maximum sentence of 3 years.",
@@ -207,7 +207,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       days_remaining: null,
       progress_percent: 0,
       excluded_delay_days: 0,
-      rule_version: "2024.1",
+      rule_version: "2023-demo-v1",
       legal_basis: "Section 479(1) Exclusion Bar BNSS",
       reasons: [
         "Statutory Bar: Undertrial is charged with IPC 302 punishable by death or life imprisonment, which is explicitly disqualified from Section 479 BNSS relief.",
@@ -349,16 +349,16 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
     },
     decision: {
       case_id: "CASE-3156",
-      status: "ELIGIBLE_FLAGGED",
+      status: "INSUFFICIENT_DATA",
       outcome: "DISPUTED_ACCUSED_DELAY_REQUIRES_MAGISTRATE_REVIEW",
-      eligible: true,
+      eligible: false,
       detention_days: 950,
       qualifying_detention_days: 770,
       threshold_days: 1825,
       days_remaining: 1055,
       progress_percent: 42,
       excluded_delay_days: 180,
-      rule_version: "2024.1",
+      rule_version: "2023-demo-v1",
       legal_basis: "Section 479(1) BNSS & Article 21 Safeguard",
       reasons: [
         "Source conflict between Prison Register (950 days) and Court Remand Log (180 days defense-caused adjournments). Excluded delay contested by legal aid counsel; flagged for judicial inquiry.",
@@ -518,7 +518,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       days_remaining: 0,
       progress_percent: 123,
       excluded_delay_days: 0,
-      rule_version: "2024.1",
+      rule_version: "2023-demo-v1",
       legal_basis: "Section 479(1) First Proviso BNSS",
       reasons: [
         "First-time female offender has served 748 days, surpassing the 1/3 statutory threshold of 608 days for 5-year maximum sentence.",
@@ -592,7 +592,7 @@ export const DEMO_CASES: Record<string, CaseBundle> = {
       days_remaining: 28,
       progress_percent: 88,
       excluded_delay_days: 0,
-      rule_version: "2024.1",
+      rule_version: "2023-demo-v1",
       legal_basis: "Section 479(1) First Proviso BNSS",
       reasons: [
         "First-time offender has served 215 days of 243-day threshold (1/3 of 2 years). Reaches statutory eligibility in 28 days.",
@@ -635,7 +635,7 @@ export const DEMO_PROOFS: Record<string, ProofCardPayload> = {
     status: "ELIGIBLE",
     outcome: "ELIGIBLE_FOR_SECTION_479_RELEASE",
     legal_basis: "Section 479(1) First Proviso BNSS",
-    rule_version: "2024.1",
+    rule_version: "2023-demo-v1",
     flags: [],
     summary: [
       "First-time offender custody (412 days) exceeds 1/3 statutory threshold (365 days).",
@@ -726,7 +726,7 @@ export const DEMO_PROOFS: Record<string, ProofCardPayload> = {
     status: "INELIGIBLE",
     outcome: "STATUTORY_EXCLUSION_LIFE_DEATH",
     legal_basis: "Section 479(1) Exclusion Bar BNSS",
-    rule_version: "2024.1",
+    rule_version: "2023-demo-v1",
     flags: ["STATUTORY_DISQUALIFICATION_TRIGGERED"],
     summary: [
       "Disqualified under Section 479(1) BNSS: Charged under IPC Section 302.",
@@ -803,10 +803,10 @@ export const DEMO_PROOFS: Record<string, ProofCardPayload> = {
   "CASE-3156": {
     case_id: "CASE-3156",
     generated_at: "2026-08-19T10:00:00Z",
-    status: "ELIGIBLE_FLAGGED",
+    status: "INSUFFICIENT_DATA",
     outcome: "DISPUTED_ACCUSED_DELAY_REQUIRES_MAGISTRATE_REVIEW",
     legal_basis: "Section 479(1) BNSS & Article 21 Safeguard",
-    rule_version: "2024.1",
+    rule_version: "2023-demo-v1",
     flags: ["ACCUSED_DELAY_DISPUTE", "ARTICLE_21_HEARING_REQUIRED"],
     summary: [
       "180 days delay attributed to defense by prosecution is disputed by DLSA legal counsel.",
