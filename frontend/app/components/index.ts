@@ -1,3 +1,4 @@
+export * from "./AppShell";
 export * from "./PageShell";
 export * from "./StatusBadge";
 export * from "./RuleChecklist";

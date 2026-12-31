@@ -1,468 +1,319 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  Activity, ArrowUpRight, BadgeCheck, Bell, BookOpen, ChevronRight, CircleHelp,
-  Filter, LayoutDashboard, Menu, RefreshCw, Search, ShieldCheck, Sparkles, UploadCloud, Users, X,
-} from "lucide-react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import gsap from "gsap";
-import { api, type CaseBundle, type Dashboard } from "../lib/api";
 import {
-  CommandPalette, NotificationsPopover, SkeletonRow, SovereignHeader, StatusBadge, UserDropdown,
-} from "./components";
+  AlertTriangle,
+  ArrowRight,
+  BadgeCheck,
+  Database,
+  FolderSearch,
+  RefreshCw,
+  ShieldAlert,
+  UploadCloud,
+  Users,
+} from "lucide-react";
+import { api, type CaseBundle, type Dashboard, type SyncReport } from "../lib/api";
+import { AppShell, SkeletonCard, StatusBadge } from "./components";
 
-function formatNumber(value: number): string {
-  return value.toLocaleString("en-IN");
-}
+const BAR_COLOR: Record<string, string> = {
+  ELIGIBLE: "#4ade80",
+  ELIGIBLE_FLAGGED: "#a78bfa",
+  APPROACHING: "#fbbf24",
+  INELIGIBLE: "#f87171",
+  INSUFFICIENT_DATA: "#f87171",
+  NOT_YET_ELIGIBLE: "#64748b",
+};
 
-function animateCount(el: HTMLElement, to: number, suffix = "") {
-  const proxy = { v: 0 };
-  gsap.to(proxy, {
-    v: to,
-    duration: 1.4,
-    ease: "power2.out",
-    onUpdate() {
-      el.textContent = formatNumber(Math.round(proxy.v)) + suffix;
-    },
-  });
-}
-
-function Progress({ days, threshold }: { days: number | null; threshold: number | null }) {
-  const percent = Math.min(Math.round(((days ?? 0) / (threshold || 1)) * 100), 100);
-  return (
-    <div className="progress">
-      <div style={{ width: `${percent}%` }} />
-    </div>
-  );
-}
-
-function CaseRow({ bundle }: { bundle: CaseBundle }) {
-  const { case: record, decision } = bundle;
-  return (
-    <Link href={`/cases/${record.id}`} className="case-row">
-      <div className="person">
-        <div className="case-avatar">{bundle.prisoner.name.split(" ").map((n) => n[0]).join("")}</div>
-        <div>
-          <b>
-            {bundle.prisoner.name}
-            {record.is_uploaded && (
-              <span className="flag-pill" style={{ marginLeft: "8px", fontSize: "12px", padding: "3px 8px" }}>
-                Uploaded
-              </span>
-            )}
-          </b>
-          <small>{record.id} · {record.sections.join(", ")}</small>
-        </div>
-      </div>
-      <div className="facility">{bundle.prisoner.prison_name}</div>
-      <div className="detention">
-        <div>
-          <b>{decision.detention_days ?? "—"} days</b>
-          <small> / {decision.threshold_days ?? "—"} threshold</small>
-        </div>
-        <Progress days={decision.detention_days} threshold={decision.threshold_days} />
-      </div>
-      <StatusBadge status={decision.status} />
-      <span className="row-arrow"><ArrowUpRight size={17} /></span>
-    </Link>
-  );
-}
-
-export default function Home() {
-  const [menu, setMenu] = useState(false);
+export default function DashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("ALL");
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [isUserOpen, setIsUserOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [syncNote, setSyncNote] = useState<string | null>(null);
-
-  const hero = useRef<HTMLDivElement>(null);
-  const pipeline = useRef<HTMLDivElement>(null);
-  const topbar = useRef<HTMLElement>(null);
-  const reduceMotion = useRef(false);
+  const [syncInfo, setSyncInfo] = useState<{
+    synced: boolean;
+    synced_at?: string;
+    cases_synced?: number;
+    conflicts_found?: number;
+    sources?: SyncReport["sources"];
+  } | null>(null);
+  const [syncMessage, setSyncMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
-    reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     api.dashboard().then(setData).catch((err) => setError(err.message));
-    api.syncStatus().then((status) => {
-      if (status.synced && status.synced_at) {
-        setSyncNote(`Last sync: ${status.cases_synced ?? 0} cases · ${status.conflicts_found ?? 0} conflicts`);
-      }
-    }).catch(() => {});
+    api.syncStatus().then(setSyncInfo).catch(() => {});
   }, []);
 
   async function handleSync() {
     setSyncing(true);
-    setSyncNote(null);
+    setSyncMessage(null);
     try {
       const report = await api.sync();
-      setSyncNote(`Synced ${report.cases_synced} cases · ${report.total_records} records · ${report.conflicts_found} conflicts`);
+      setSyncInfo({
+        synced: true,
+        synced_at: report.synced_at,
+        cases_synced: report.cases_synced,
+        conflicts_found: report.conflicts_found,
+        sources: report.sources,
+      });
+      setSyncMessage({
+        tone: "ok",
+        text: `Synced ${report.cases_synced} cases (${report.total_records} records). Found ${report.conflicts_found} conflicts.`,
+      });
       const fresh = await api.dashboard();
       setData(fresh);
     } catch (err) {
-      setSyncNote(err instanceof Error ? `Sync failed: ${err.message}` : "Sync failed");
+      setSyncMessage({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Could not sync data feeds.",
+      });
     } finally {
       setSyncing(false);
     }
   }
 
-  useEffect(() => {
-    if (!topbar.current || reduceMotion.current) return;
-    const items = topbar.current.querySelectorAll<HTMLElement>(":scope > *");
-    gsap.fromTo(
-      items,
-      { y: -14, opacity: 0 },
-      { y: 0, opacity: 1, stagger: 0.06, duration: 0.5, ease: "power3.out" },
-    );
-    topbar.current.classList.add("sheen");
-  }, []);
-
-  useEffect(() => {
-    const targets = document.querySelectorAll<HTMLElement>(".reveal-init");
-    if (reduceMotion.current) {
-      targets.forEach((el) => el.classList.add("in-view"));
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("in-view");
-            io.unobserve(entry.target);
-          }
-        }
-      },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.15 },
-    );
-    targets.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [data]);
-
-  useEffect(() => {
-    if (!hero.current || reduceMotion.current) return;
-    gsap.fromTo(
-      hero.current.querySelectorAll(".reveal"),
-      { y: 24, opacity: 0 },
-      { y: 0, opacity: 1, stagger: 0.08, duration: 0.7, ease: "power3.out" },
-    );
-  }, []);
-
-  useEffect(() => {
-    if (!data) return;
-    if (reduceMotion.current) {
-      document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
-        el.textContent = formatNumber(Number(el.getAttribute("data-count")));
-      });
-      return;
-    }
-    document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
-      animateCount(el, Number(el.getAttribute("data-count")));
-    });
-  }, [data]);
-
-  useEffect(() => {
-    if (!pipeline.current || reduceMotion.current) return;
-    gsap.fromTo(
-      pipeline.current.querySelectorAll(".timeline-item"),
-      { opacity: 0.25 },
-      { opacity: 1, stagger: 0.5, duration: 0.5, ease: "power1.out", delay: 0.8 },
-    );
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = menu ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [menu]);
-
+  const cases: CaseBundle[] = data?.recent_cases ?? [];
   const metrics = data?.metrics;
-  const heroCount = metrics ? metrics.eligible + metrics.flagged : 0;
+  const total = Math.max(metrics?.total_cases ?? cases.length, 1);
 
-  const casesList = data?.recent_cases ?? [];
-  const filteredCases = casesList.filter((bundle) => {
-    const q = searchQuery.toLowerCase().trim();
-    const matchesQuery = !q || (
-      bundle.case.id.toLowerCase().includes(q) ||
-      bundle.prisoner.name.toLowerCase().includes(q) ||
-      bundle.prisoner.prison_name.toLowerCase().includes(q) ||
-      (bundle.case.fir_number && bundle.case.fir_number.toLowerCase().includes(q)) ||
-      bundle.case.sections.some((s) => s.toLowerCase().includes(q))
-    );
-    const matchesFilter = filterStatus === "ALL" || bundle.decision.status === filterStatus;
-    return matchesQuery && matchesFilter;
-  });
+  const breakdown = [
+    { label: "Eligible for review", count: cases.filter((c) => c.decision.status === "ELIGIBLE").length, tone: "green" },
+    { label: "Flagged (max period)", count: cases.filter((c) => c.decision.status === "ELIGIBLE_FLAGGED").length, tone: "violet" },
+    { label: "Approaching threshold", count: cases.filter((c) => c.decision.status === "APPROACHING").length, tone: "amber" },
+    { label: "Needs human review", count: cases.filter((c) => c.decision.status === "INSUFFICIENT_DATA").length, tone: "amber" },
+    { label: "Ineligible (excluded)", count: cases.filter((c) => c.decision.status === "INELIGIBLE").length, tone: "red" },
+    { label: "Below threshold", count: cases.filter((c) => c.decision.status === "NOT_YET_ELIGIBLE").length, tone: "slate" },
+  ];
+
+  const priorityCases = cases
+    .slice()
+    .sort((a, b) => {
+      const rank = (s: string) =>
+        s === "ELIGIBLE_FLAGGED" ? 0 : s === "ELIGIBLE" ? 1 : s === "INSUFFICIENT_DATA" ? 2 : s === "APPROACHING" ? 3 : 4;
+      return rank(a.decision.status) - rank(b.decision.status);
+    })
+    .slice(0, 6);
 
   return (
-    <main ref={hero}>
-      <a href="#queue" className="skip-link">Skip to review queue</a>
-      <SovereignHeader />
-
-      <header className="topbar" ref={topbar}>
-        <div className="brand">
-          <span className="brand-mark">MS</span>
-          <span>MUKTI<span className="accent">—</span>SETU</span>
-        </div>
-        <nav className={menu ? "nav open" : "nav"} aria-label="Primary">
-          <a className="active" aria-current="page">Overview</a>
-          <Link href="/cases/CASE-1042">Casework</Link>
-          <Link href="/upload">Intake desk</Link>
-          <Link href="/workflow">Audit trail</Link>
-        </nav>
-        <div className="top-actions">
-          <button
-            className="icon-btn"
-            aria-label="Open search command palette"
-            onClick={() => setIsSearchOpen(true)}
-          >
-            <Search size={18} />
+    <AppShell
+      title="Dashboard"
+      subtitle="Overview of undertrial cases screened under Section 479 BNSS."
+      actions={
+        <>
+          <button type="button" className="ui-btn" disabled={syncing} onClick={handleSync}>
+            <RefreshCw size={15} className={syncing ? "spin" : ""} />
+            {syncing ? "Syncing…" : "Sync Feeds"}
           </button>
-
-          <button
-            className="icon-btn"
-            aria-label="Toggle notifications popover"
-            onClick={() => setIsNotifOpen(!isNotifOpen)}
-          >
-            <Bell size={18} />
-            <i />
-          </button>
-          <NotificationsPopover isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
-
-          <div
-            className="avatar"
-            role="button"
-            aria-label="User menu"
-            tabIndex={0}
-            onClick={() => setIsUserOpen(!isUserOpen)}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setIsUserOpen(!isUserOpen); }}
-          >
-            AS
-          </div>
-          <UserDropdown isOpen={isUserOpen} onClose={() => setIsUserOpen(false)} />
-
-          <button
-            className="mobile-menu"
-            aria-label={menu ? "Close menu" : "Open menu"}
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
-        </div>
-      </header>
-
-      <CommandPalette
-        isOpen={isSearchOpen}
-        onOpen={() => setIsSearchOpen(true)}
-        onClose={() => setIsSearchOpen(false)}
-        cases={casesList}
-      />
-
-      <div className="nav-scrim" onClick={() => setMenu(false)} aria-hidden="true" />
-
+          <Link href="/upload" className="ui-btn ui-btn-primary">
+            <UploadCloud size={15} />
+            Upload Court Order
+          </Link>
+        </>
+      }
+    >
       {error && (
-        <div className="api-error">
-          API offline: {error} — start backend with <code>uvicorn app.main:app --reload</code>
+        <div className="ui-alert err" role="alert">
+          <AlertTriangle size={16} />
+          <span>Backend unreachable ({error}). Showing offline demo data.</span>
+        </div>
+      )}
+      {syncMessage && (
+        <div className={`ui-alert ${syncMessage.tone}`} role="status">
+          {syncMessage.tone === "ok" ? <BadgeCheck size={16} /> : <AlertTriangle size={16} />}
+          <span>{syncMessage.text}</span>
         </div>
       )}
 
-      <section className="hero reveal">
-        <div>
-          <p className="eyebrow"><span className="pulse" /> NATIONAL LEGAL AID INTELLIGENCE CONSOLE</p>
-          <h1>Clarity for every<br /><em>day in custody.</em></h1>
-          <p className="hero-copy">
-            MUKTI-SETU turns fragmented case records into an auditable path to justice. Built for the people who make every review count under Section 479 BNSS.
-          </p>
-          <div className="hero-actions">
-            <a className="primary" href="#queue"><LayoutDashboard size={17} /> Review queue <ArrowUpRight size={17} /></a>
-            <Link className="text-btn" href="/simulator"><BookOpen size={17} /> Rule sandbox</Link>
+      {/* KPI Metrics */}
+      <section className="kpi-grid" aria-label="Key metrics">
+        <Link href="/cases" className="kpi-card">
+          <div className="kpi-top">
+            <span>Active Cases</span>
+            <span className="kpi-icon teal"><Users size={16} /></span>
           </div>
-        </div>
-        <div className="hero-orbit">
-          <div className="orbit-card">
-            <div className="orbit-top"><Sparkles size={15} /> SIGNAL DETECTED <span>LIVE</span></div>
-            <strong><span data-count={heroCount}>0</span></strong>
-            <p>undertrials eligible<br />for Section 479 review</p>
-            <div className="orbit-foot"><span>↑ {metrics ? metrics.flagged : 0} flagged</span> Article 21 review</div>
+          <div className="kpi-value">{metrics?.total_cases ?? "—"}</div>
+          <span className="kpi-meta">Open searchable directory →</span>
+        </Link>
+
+        <Link href="/eligibility" className="kpi-card">
+          <div className="kpi-top">
+            <span>Eligible Now</span>
+            <span className="kpi-icon green"><BadgeCheck size={16} /></span>
           </div>
-          <div className="ring ring-a" /><div className="ring ring-b" /><div className="orbit-dot" />
-        </div>
+          <div className="kpi-value">{(metrics?.eligible ?? 0) + (metrics?.flagged ?? 0)}</div>
+          <span className="kpi-meta">{metrics?.approaching ?? 0} approaching threshold</span>
+        </Link>
+
+        <Link href="/workflow" className="kpi-card">
+          <div className="kpi-top">
+            <span>Pending Human Review</span>
+            <span className="kpi-icon amber"><FolderSearch size={16} /></span>
+          </div>
+          <div className="kpi-value">{metrics?.pending_review ?? "—"}</div>
+          <span className="kpi-meta">3-level Four-Eye workflow</span>
+        </Link>
+
+        <Link href="/sources" className="kpi-card">
+          <div className="kpi-top">
+            <span>Source Conflicts</span>
+            <span className="kpi-icon red"><ShieldAlert size={16} /></span>
+          </div>
+          <div className="kpi-value">{metrics?.conflicts ?? "—"}</div>
+          <span className="kpi-meta">CCTNS · e-Courts · e-Prisons</span>
+        </Link>
       </section>
 
-      <section className="stats reveal-init">
-        <div>
-          <span className="stat-icon cyan"><Users size={18} /></span>
-          <p>Active caseload</p>
-          <strong><span data-count={metrics?.total_cases ?? 0}>0</span></strong>
-          <small><b>Live</b> mock persistence</small>
-        </div>
-        <div>
-          <span className="stat-icon mint"><BadgeCheck size={18} /></span>
-          <p>Eligible now</p>
-          <strong><span data-count={metrics?.eligible ?? 0}>0</span></strong>
-          <small><b>{metrics?.approaching ?? 0}</b> approaching threshold</small>
-        </div>
-        <div>
-          <span className="stat-icon violet"><Activity size={18} /></span>
-          <p>Flagged for Article 21</p>
-          <strong><span data-count={metrics?.flagged ?? 0}>0</span></strong>
-          <small><b>{metrics?.conflicts ?? 0}</b> source conflicts found</small>
-        </div>
-        <div>
-          <span className="stat-icon amber"><ShieldCheck size={18} /></span>
-          <p>Pending review</p>
-          <strong><span data-count={metrics?.pending_review ?? 0}>0</span></strong>
-          <small><b>Human</b> verification in the loop</small>
-        </div>
-      </section>
-
-      <section className="workspace reveal-init" id="queue">
-        <div className="section-head">
-          <div>
-            <p className="eyebrow">PRIORITY REVIEW QUEUE</p>
-            <h2>Cases that need a decision.</h2>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <button className="outline" disabled={syncing} onClick={handleSync}>
-              <RefreshCw size={15} /> {syncing ? "Syncing…" : "Sync feeds"}
-            </button>
-            <button className="outline" onClick={() => setIsSearchOpen(true)}>
-              Search all cases <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
-        {syncNote && (
-          <p className="eyebrow" style={{ marginTop: "-10px", marginBottom: "14px", color: "var(--cyan)" }}>
-            {syncNote}
-          </p>
-        )}
-
-        <div className="queue-toolbar">
-          <div className="queue-search-wrap">
-            <Search size={16} className="queue-search-icon" />
-            <input
-              type="text"
-              className="queue-search-input"
-              placeholder="Filter queue by name, case ID, prison, or section..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <div className="filter-pills">
-            <Filter size={14} style={{ color: "var(--muted)" }} />
-            <button
-              className={`filter-btn ${filterStatus === "ALL" ? "active" : ""}`}
-              onClick={() => setFilterStatus("ALL")}
-            >
-              ALL
-            </button>
-            <button
-              className={`filter-btn ${filterStatus === "ELIGIBLE" ? "active" : ""}`}
-              onClick={() => setFilterStatus("ELIGIBLE")}
-            >
-              ELIGIBLE
-            </button>
-            <button
-              className={`filter-btn ${filterStatus === "ELIGIBLE_FLAGGED" ? "active" : ""}`}
-              onClick={() => setFilterStatus("ELIGIBLE_FLAGGED")}
-            >
-              FLAGGED
-            </button>
-            <button
-              className={`filter-btn ${filterStatus === "APPROACHING" ? "active" : ""}`}
-              onClick={() => setFilterStatus("APPROACHING")}
-            >
-              MONITORING
-            </button>
-          </div>
-        </div>
-
-        <div className="case-table">
-          <div className="table-head">
-            <span>CASE / PERSON</span>
-            <span>FACILITY</span>
-            <span>DETENTION PROGRESS</span>
-            <span>STATUS</span>
-            <span />
-          </div>
-
-          {filteredCases.map((bundle) => (
-            <CaseRow key={bundle.case.id} bundle={bundle} />
-          ))}
-
-          {!data && !error && (
-            <>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </>
-          )}
-
-          {data && filteredCases.length === 0 && (
-            <div className="case-row">
-              <div className="person">
-                <div>
-                  <b>No cases found</b>
-                  <small>Try clearing your search query or filter status pills</small>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="bottom-grid reveal-init">
-        <div className="panel" ref={pipeline}>
-          <div className="panel-head">
+      {/* Main Analytics Row */}
+      <div className="dash-grid">
+        <section className="ui-card">
+          <div className="ui-card-head">
             <div>
-              <p className="eyebrow">WORKFLOW PULSE</p>
-              <h3>From signal to safeguard.</h3>
+              <h2>Status Breakdown</h2>
+              <p>Distribution across Section 479 BNSS categories</p>
             </div>
-            <Activity size={19} />
+            <Link href="/eligibility" className="ui-link">
+              Eligibility report <ArrowRight size={14} />
+            </Link>
           </div>
-          <div className="timeline">
-            <div className="timeline-item done">
-              <span>01</span>
-              <div><b>Source documents indexed</b><small>OCR + manual transcription · fails closed</small></div>
-              <BadgeCheck size={17} />
-            </div>
-            <div className="timeline-item done">
-              <span>02</span>
-              <div><b>Truth discovery reconciled</b><small>court order &gt; prison register &gt; FIR &gt; OCR</small></div>
-              <BadgeCheck size={17} />
-            </div>
-            <div className="timeline-item done">
-              <span>03</span>
-              <div><b>Deterministic rule engine</b><small>S.479 first proviso ⅓ · S.479(1) ½ · maximum-period cap</small></div>
-              <BadgeCheck size={17} />
-            </div>
-            <div className="timeline-item current">
-              <span>04</span>
-              <div><b>Human verification</b><small>{metrics?.pending_review ?? 0} cases waiting for your review</small></div>
-              <span className="live-dot" />
-            </div>
+
+          <div className="breakdown-list">
+            {breakdown.map((item) => {
+              const pct = Math.round((item.count / total) * 100);
+              return (
+                <div className="breakdown-row" key={item.label}>
+                  <div className="breakdown-meta">
+                    <span>{item.label}</span>
+                    <span><b>{item.count}</b> <span style={{ color: "var(--app-text-muted)" }}>({pct}%)</span></span>
+                  </div>
+                  <div className="breakdown-track">
+                    <div className={`breakdown-fill ${item.tone}`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        </section>
+
+        <section className="ui-card">
+          <div className="ui-card-head">
+            <div>
+              <h2>Data Source Health</h2>
+              <p>Latest record synchronization status</p>
+            </div>
+            <Link href="/sources" className="ui-link">
+              Manage <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div className="breakdown-list">
+            {[
+              { key: "fir", label: "CCTNS (Police FIRs)" },
+              { key: "court_order", label: "e-Courts (Remand Orders)" },
+              { key: "prison_register", label: "e-Prisons (Custody Register)" },
+            ].map((src) => {
+              const info = syncInfo?.sources?.[src.key];
+              const ok = info?.status === "ok";
+              return (
+                <div key={src.key} className="trace-item">
+                  <div>
+                    <b style={{ fontFamily: "inherit", textTransform: "none", fontSize: 13 }}>{src.label}</b>
+                    <small>
+                      {info
+                        ? `${info.records} records · ${ok ? "Synced" : "Unavailable"}`
+                        : "Not synced yet in this session"}
+                    </small>
+                  </div>
+                  <span className={`badge-sm ${ok ? "ok" : info ? "err" : "neutral"}`}>
+                    <Database size={11} />
+                    {ok ? "OK" : info ? "DOWN" : "IDLE"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="app-sidebar-note" style={{ marginTop: 14 }}>
+            {syncInfo?.synced_at
+              ? `Last synced: ${new Date(syncInfo.synced_at).toLocaleString("en-IN")}`
+              : "Click Sync Feeds to fetch records and detect cross-source conflicts."}
+          </p>
+        </section>
+      </div>
+
+      {/* Priority Attention Table */}
+      <section className="ui-card" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="ui-card-head" style={{ padding: "18px 20px", marginBottom: 0 }}>
+          <div>
+            <h2>Priority Cases</h2>
+            <p>Top cases requiring legal-aid review or court verification</p>
+          </div>
+          <Link href="/cases" className="ui-link">
+            View all cases <ArrowRight size={14} />
+          </Link>
         </div>
 
-        <div className="panel upload-panel">
-          <div className="upload-icon"><UploadCloud size={24} /></div>
-          <p className="eyebrow">INTAKE DESK</p>
-          <h3>Bring a record into focus.</h3>
-          <p>Upload court orders, prison registers or case files. We will map every fact to its source.</p>
-          <Link className="primary" href="/upload">Start an intake <ArrowUpRight size={16} /></Link>
-        </div>
+        {!data ? (
+          <div style={{ padding: 20 }}>
+            <SkeletonCard />
+          </div>
+        ) : (
+          <div className="ui-table-wrap" style={{ border: 0, borderRadius: 0, borderTop: "1px solid var(--app-border)" }}>
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Prisoner / Case</th>
+                  <th>Facility</th>
+                  <th>Custody vs Threshold</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {priorityCases.map((bundle) => {
+                  const { case: record, prisoner, decision } = bundle;
+                  const pct = decision.threshold_days
+                    ? Math.min(Math.round(((decision.detention_days ?? 0) / decision.threshold_days) * 100), 100)
+                    : 0;
+                  return (
+                    <tr key={record.id}>
+                      <td>
+                        <span className="cell-primary">{prisoner.name}</span>
+                        <span className="cell-sub">
+                          {record.id} · {record.sections.length > 0 ? record.sections.join(", ") : "Sections pending"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="cell-primary" style={{ fontWeight: 500 }}>{prisoner.prison_name}</span>
+                        <span className="cell-sub">{prisoner.state}</span>
+                      </td>
+                      <td>
+                        <span className="num">
+                          {decision.detention_days ?? "—"} / {decision.threshold_days ?? "—"} days
+                        </span>
+                        <div className="mini-progress">
+                          <span
+                            style={{
+                              width: `${pct}%`,
+                              background: BAR_COLOR[decision.status] ?? "#64748b",
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td>
+                        <StatusBadge status={decision.status} />
+                      </td>
+                      <td>
+                        <Link href={`/cases/${record.id}`} className="ui-btn ui-btn-sm">
+                          Open <ArrowRight size={13} />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
-
-      <footer>
-        <span>© 2026 MUKTI-SETU</span>
-        <span className="footer-note"><ShieldCheck size={14} /> Human oversight is always in the loop</span>
-        <span>Rulebook v2023-demo-v1 · <CircleHelp size={14} /></span>
-      </footer>
-    </main>
+    </AppShell>
   );
 }

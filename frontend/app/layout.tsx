@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Mono, Lora, Manrope } from "next/font/google";
 import "./styles.css";
+import "./app-shell.css";
 
 const manrope = Manrope({
   subsets: ["latin"],

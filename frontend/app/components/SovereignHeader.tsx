@@ -35,14 +35,14 @@ export function SovereignHeader() {
 
         {/* Center: 1-Click Demo Quick Switcher Chips */}
         <nav className="demo-switcher" aria-label="Demo Persona Presets">
-          <span className="demo-label">DEMO PRESETS:</span>
+          <span className="demo-label">QUICK DEMOS:</span>
           <Link
             href="/cases/CASE-1042"
             className={`demo-chip chip-eligible ${pathname === "/cases/CASE-1042" ? "active" : ""}`}
             title="Load Case 1: First-timer 1/3 threshold met (Aarav Kumar)"
           >
             <span className="chip-dot" />
-            <span className="chip-title">Demo 1 · First-Timer 1/3 Release</span>
+            <span className="chip-title">Eligible · 1/3 Rule</span>
           </Link>
 
           <Link
@@ -51,7 +51,7 @@ export function SovereignHeader() {
             title="Load Case 2: S.302 Life offence statutory exclusion (Rohit Das)"
           >
             <span className="chip-dot" />
-            <span className="chip-title">Demo 2 · S.302 Life Exclusion</span>
+            <span className="chip-title">Excluded · S.302</span>
           </Link>
 
           <Link
@@ -60,7 +60,7 @@ export function SovereignHeader() {
             title="Load Case 3: Contested accused-delay requiring review (Imran Khan)"
           >
             <span className="chip-dot" />
-            <span className="chip-title">Demo 3 · Contested Delay Flag</span>
+            <span className="chip-title">Review · Delay Conflict</span>
           </Link>
         </nav>
 

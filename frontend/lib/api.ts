@@ -124,6 +124,23 @@ export interface SyncSourceStatus {
   error?: string;
 }
 
+export interface SyncCaseField {
+  field: string;
+  selected_value: unknown;
+  status: "verified" | "conflict" | "single_source" | "missing";
+  sources: Array<{ source: string; value: unknown; confidence: number; observed_at?: string }>;
+  rationale: string;
+  requires_human_review: boolean;
+  selected_confidence?: number;
+}
+
+export interface SyncCaseReport {
+  records: number;
+  conflicts: number;
+  requires_human_review: boolean;
+  fields: SyncCaseField[];
+}
+
 export interface SyncReport {
   synced_at: string;
   cases_synced: number;
@@ -131,6 +148,17 @@ export interface SyncReport {
   conflicts_found: number;
   sources: Record<string, SyncSourceStatus>;
   warnings: string[];
+  per_case?: Record<string, SyncCaseReport>;
+}
+
+export interface HealthInfo {
+  status: string;
+  mode: string;
+  persistence: string;
+  ocr_provider: string;
+  llm_provider: string;
+  rule_version: string;
+  auth_required: string;
 }
 
 export interface CaseBundle {
@@ -427,6 +455,7 @@ export const api = {
       return DEFAULT_GOLDEN_RESULTS;
     }
   },
+  health: () => request<HealthInfo>("/api/health"),
   sync: () => post<SyncReport>("/api/sync", {}),
   syncStatus: () => request<{ synced: boolean; synced_at?: string; cases_synced?: number; conflicts_found?: number; sources?: Record<string, SyncSourceStatus>; warnings?: string[] }>("/api/sync/status"),
 };
