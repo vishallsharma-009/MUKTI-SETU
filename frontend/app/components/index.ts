@@ -14,3 +14,4 @@ export * from "./FormAModal";
 export * from "./GoldenTestBadge";
 export * from "./CustodyRuler";
 export * from "./UTRCBenchView";
+export * from "./SectionComparisonPanel";

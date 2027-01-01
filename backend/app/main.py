@@ -19,6 +19,7 @@ from app.golden import run_golden_tests
 from app.models import CaseFacts, EligibilityDecision, EligibilityStatus, SimulationRequest, SourceRecord, WorkflowAction
 from app.services.perception import PerceptionService
 from app.services.reconciliation import reconcile
+from app.services.section_mapper import compare_case_sections, search_sections
 from app.services.sync import run_sync
 from app.services.workflow.four_eye import FourEyeManager, WorkflowError
 from app.store import case_bundle
@@ -560,3 +561,18 @@ def sync_status() -> dict[str, object]:
         "sources": LAST_SYNC["sources"],
         "warnings": LAST_SYNC["warnings"],
     }
+
+
+class SectionCompareRequest(BaseModel):
+    sections: list[str]
+    fir_date: str | None = None
+
+
+@app.get("/api/sections")
+def list_sections(q: str = "") -> dict[str, object]:
+    return search_sections(q)
+
+
+@app.post("/api/sections/compare")
+def compare_sections(payload: SectionCompareRequest) -> dict[str, object]:
+    return compare_case_sections(payload.sections, payload.fir_date)

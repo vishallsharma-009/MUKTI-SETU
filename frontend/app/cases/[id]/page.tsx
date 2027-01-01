@@ -26,6 +26,7 @@ import {
   PageShell,
   ProofCard,
   RuleChecklist,
+  SectionComparisonPanel,
   SkeletonCard,
   SourceConflictPanel,
   StatusBadge,
@@ -156,6 +157,9 @@ export default function CasePage() {
 
       {/* C1: Dual-Threshold Custody Ruler Progression Gauge */}
       <CustodyRuler decision={decision} record={record} />
+
+      {/* Old vs New Section Comparison (IPC <-> BNS) */}
+      <SectionComparisonPanel sections={record.sections} referenceDate={record.custody_start} />
 
       {/* UTRC 3-Member Bench Mode View (When selected) */}
       {activeViewMode === "utrc_bench" ? (

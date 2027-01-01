@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bell,
+  BookOpenCheck,
   ChevronRight,
   Database,
   FolderSearch,
@@ -34,6 +35,7 @@ const NAV_GROUPS = [
     items: [
       { label: "Dashboard", href: "/", icon: LayoutDashboard, exact: true },
       { label: "Active Cases", href: "/cases", icon: FolderSearch, exact: false },
+      { label: "IPC ↔ BNS Mapper", href: "/sections", icon: BookOpenCheck, exact: false },
       { label: "Eligibility Checker", href: "/eligibility", icon: ShieldCheck, exact: false },
     ],
   },
