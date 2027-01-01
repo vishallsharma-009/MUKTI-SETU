@@ -4,11 +4,14 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import os
 from typing import Any, Protocol
 
 from app.services.reconciliation import reconcile
 
-DEFAULT_MOCK_DATA_DIR = Path(__file__).resolve().parents[3] / "mock_data"
+DEFAULT_MOCK_DATA_DIR = Path(
+    os.getenv("MOCK_DATA_DIR", "").strip() or (Path(__file__).resolve().parents[3] / "mock_data")
+)
 
 SOURCE_FILES: tuple[tuple[str, str], ...] = (
     ("fir", "cctns_entries.json"),

@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS cases (
   first_time_offender BOOLEAN,
   multiple_pending_cases BOOLEAN,
   punishable_by_death_or_life BOOLEAN,
+  case_status TEXT NOT NULL DEFAULT 'Undertrial',
+  next_hearing TEXT NOT NULL DEFAULT 'Not scheduled',
   source_facts JSONB NOT NULL DEFAULT '{}',
   documents JSONB NOT NULL DEFAULT '[]',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -34,6 +36,8 @@ CREATE TABLE IF NOT EXISTS cases (
 
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS documents JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE cases ALTER COLUMN custody_start DROP NOT NULL;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS case_status TEXT NOT NULL DEFAULT 'Undertrial';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS next_hearing TEXT NOT NULL DEFAULT 'Not scheduled';
 
 -- Rule engine results (full Proof Card data as JSONB)
 CREATE TABLE IF NOT EXISTS decisions (

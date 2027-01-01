@@ -165,35 +165,125 @@ class MockRepository:
         self._save()
 
 
-class PostgresRepository:
-    """Best-effort PostgreSQL persistence backed by backend/schema.sql.
+def _normalize_db_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
 
-    Writes are wrapped so a dropped database never breaks the demo —
-    the rule engine and mock store keep working (HYBRID mode).
+
+def _row_to_prisoner(row: tuple[Any, ...]) -> dict[str, Any]:
+    return {
+        "id": row[0],
+        "prison_number": row[1],
+        "name": row[2],
+        "gender": row[3] or "Not provided",
+        "age": row[4],
+        "prison_name": row[5],
+        "district": row[6],
+        "state": row[7],
+        "risk": "Low",
+    }
+
+
+def _row_to_case(row: tuple[Any, ...]) -> dict[str, Any]:
+    sections = row[4] if isinstance(row[4], list) else (json.loads(row[4]) if row[4] else [])
+    documents_list = row[10] if isinstance(row[10], list) else (json.loads(row[10]) if row[10] else [])
+    max_years_raw = row[6]
+    max_years: int | float | None = None
+    if max_years_raw is not None:
+        val = float(max_years_raw)
+        max_years = int(val) if val.is_integer() else val
+    custody = row[5].isoformat() if hasattr(row[5], "isoformat") else (str(row[5]) if row[5] else None)
+    return {
+        "id": row[0],
+        "prisoner_id": row[1],
+        "fir_number": row[2],
+        "court": row[3],
+        "sections": sections,
+        "custody_start": custody,
+        "maximum_sentence_years": max_years,
+        "first_time_offender": row[7],
+        "multiple_pending_cases": row[8],
+        "punishable_by_death_or_life": row[9],
+        "documents_list": documents_list,
+        "documents": len(documents_list),
+        "case_status": row[11] or "Undertrial",
+        "next_hearing": row[12] or "Not scheduled",
+    }
+
+
+class PostgresRepository:
+    """PostgreSQL-first persistence backed by backend/schema.sql.
+
+    Reads and writes go directly to PostgreSQL so multiple devices and server
+    instances share the exact same data. Automatic reconnect handles idle
+    serverless Postgres drops (e.g., Neon / Supabase).
     """
 
     name = "postgres"
 
+    _CASE_SELECT = (
+        "SELECT id, prisoner_id, fir_number, court, sections, custody_start, "
+        "maximum_sentence_years, first_time_offender, multiple_pending_cases, "
+        "punishable_by_death_or_life, documents, case_status, next_hearing FROM cases"
+    )
+    _PRISONER_SELECT = (
+        "SELECT id, prison_number, name, gender, age, prison_name, district, state FROM prisoners"
+    )
+
     def __init__(self, url: str) -> None:
         import psycopg  # local import: optional dependency
 
-        self._url = url
+        self._psycopg = psycopg
+        self._url = _normalize_db_url(url)
         self._lock = threading.Lock()
-        self._conn = psycopg.connect(url, connect_timeout=4)
+        self._conn = self._psycopg.connect(self._url, connect_timeout=10)
         self._conn.autocommit = True
         self._fallback_mock = MockRepository()
         schema_path = Path(__file__).parents[2] / "schema.sql"
-        with self._conn.cursor() as cur:
+        with self._lock, self._conn.cursor() as cur:
             cur.execute(schema_path.read_text(encoding="utf-8"))
             cur.execute("SELECT 1")  # verify connectivity at startup
         self._seed_demo_records()
+
+    def _reconnect_locked(self) -> None:
+        try:
+            if not self._conn.closed:
+                self._conn.close()
+        except Exception:
+            pass
+        self._conn = self._psycopg.connect(self._url, connect_timeout=10)
+        self._conn.autocommit = True
+
+    def _execute(self, sql: str, params: tuple[Any, ...] = (), fetch: str = "none") -> Any:
+        with self._lock:
+            for attempt in range(2):
+                try:
+                    if self._conn.closed:
+                        self._reconnect_locked()
+                    with self._conn.cursor() as cur:
+                        cur.execute(sql, params)
+                        if fetch == "one":
+                            return cur.fetchone()
+                        if fetch == "all":
+                            return cur.fetchall()
+                        return None
+                except Exception as exc:
+                    if attempt == 0:
+                        logger.warning("Postgres operation failed (%s); reconnecting once.", exc)
+                        try:
+                            self._reconnect_locked()
+                            continue
+                        except Exception:
+                            pass
+                    raise
 
     def _seed_demo_records(self) -> None:
         """Seed the bundled records so workflow foreign keys work in a fresh DB."""
         data_path = Path(__file__).parents[2] / "data" / "mock_db.json"
         try:
             payload = json.loads(data_path.read_text(encoding="utf-8"))
-            with self._conn.cursor() as cur:
+            with self._lock, self._conn.cursor() as cur:
                 for prisoner in payload.get("prisoners", []):
                     cur.execute(
                         "INSERT INTO prisoners (id, prison_number, name, gender, age, prison_name, district, state) "
@@ -204,12 +294,14 @@ class PostgresRepository:
                 for case in payload.get("cases", []):
                     cur.execute(
                         "INSERT INTO cases (id, prisoner_id, fir_number, court, sections, custody_start, "
-                        "maximum_sentence_years, first_time_offender, multiple_pending_cases, punishable_by_death_or_life) "
-                        "VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING",
+                        "maximum_sentence_years, first_time_offender, multiple_pending_cases, punishable_by_death_or_life, "
+                        "case_status, next_hearing) "
+                        "VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING",
                         (case["id"], case["prisoner_id"], case["fir_number"], case["court"],
                          json.dumps(case.get("sections", [])), case["custody_start"], case.get("maximum_sentence_years"),
                          case.get("first_time_offender"), case.get("multiple_pending_cases"),
-                         case.get("punishable_by_death_or_life")),
+                         case.get("punishable_by_death_or_life"),
+                         case.get("case_status", "Undertrial"), case.get("next_hearing", "Not scheduled")),
                     )
         except Exception as exc:  # pragma: no cover - degraded path
             logger.warning("Could not seed bundled records: %s", exc)
@@ -217,24 +309,32 @@ class PostgresRepository:
     @property
     def available(self) -> bool:
         try:
-            with self._lock, self._conn.cursor() as cur:
-                cur.execute("SELECT 1")
+            self._execute("SELECT 1", fetch="one")
             return True
         except Exception:  # pragma: no cover - degraded path
             return False
 
     def _write(self, sql: str, params: tuple[Any, ...] = ()) -> None:
         try:
-            with self._lock, self._conn.cursor() as cur:
-                cur.execute(sql, params)
+            self._execute(sql, params)
         except Exception as exc:  # pragma: no cover - best-effort persistence
             logger.warning("Postgres write skipped: %s", exc)
 
     def get_prisoners(self) -> list[dict[str, Any]]:
-        return self._fallback_mock.get_prisoners()
+        try:
+            rows = self._execute(f"{self._PRISONER_SELECT} ORDER BY created_at DESC, id", fetch="all")
+            return [_row_to_prisoner(row) for row in rows]
+        except Exception as exc:
+            logger.warning("Postgres get_prisoners fallback: %s", exc)
+            return self._fallback_mock.get_prisoners()
 
     def get_prisoner(self, prisoner_id: str) -> dict[str, Any] | None:
-        return self._fallback_mock.get_prisoner(prisoner_id)
+        try:
+            row = self._execute(f"{self._PRISONER_SELECT} WHERE id = %s", (prisoner_id,), fetch="one")
+            return _row_to_prisoner(row) if row else None
+        except Exception as exc:
+            logger.warning("Postgres get_prisoner fallback: %s", exc)
+            return self._fallback_mock.get_prisoner(prisoner_id)
 
     def save_prisoner(self, prisoner: dict[str, Any]) -> None:
         self._fallback_mock.save_prisoner(prisoner)
@@ -249,28 +349,47 @@ class PostgresRepository:
         )
 
     def get_cases(self) -> list[dict[str, Any]]:
-        return self._fallback_mock.get_cases()
+        try:
+            rows = self._execute(f"{self._CASE_SELECT} ORDER BY updated_at DESC, id", fetch="all")
+            return [_row_to_case(row) for row in rows]
+        except Exception as exc:
+            logger.warning("Postgres get_cases fallback: %s", exc)
+            return self._fallback_mock.get_cases()
 
     def get_case(self, case_id: str) -> dict[str, Any] | None:
-        return self._fallback_mock.get_case(case_id)
+        try:
+            row = self._execute(f"{self._CASE_SELECT} WHERE id = %s", (case_id,), fetch="one")
+            return _row_to_case(row) if row else None
+        except Exception as exc:
+            logger.warning("Postgres get_case fallback: %s", exc)
+            return self._fallback_mock.get_case(case_id)
 
     def get_case_by_fir(self, fir_number: str) -> dict[str, Any] | None:
-        return self._fallback_mock.get_case_by_fir(fir_number)
+        norm = _normalize_fir(fir_number)
+        if not norm:
+            return None
+        for case in self.get_cases():
+            if _normalize_fir(case.get("fir_number")) == norm:
+                return case
+        return None
 
     def save_case(self, case: dict[str, Any]) -> None:
         self._fallback_mock.save_case(case)
         self._write(
             "INSERT INTO cases (id, prisoner_id, fir_number, court, sections, custody_start, "
-            "maximum_sentence_years, first_time_offender, multiple_pending_cases, punishable_by_death_or_life, documents) "
-            "VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
+            "maximum_sentence_years, first_time_offender, multiple_pending_cases, punishable_by_death_or_life, "
+            "documents, case_status, next_hearing) "
+            "VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s::jsonb,%s,%s) ON CONFLICT (id) DO UPDATE SET "
             "fir_number=EXCLUDED.fir_number, court=EXCLUDED.court, sections=EXCLUDED.sections, "
             "custody_start=EXCLUDED.custody_start, maximum_sentence_years=EXCLUDED.maximum_sentence_years, "
             "first_time_offender=EXCLUDED.first_time_offender, multiple_pending_cases=EXCLUDED.multiple_pending_cases, "
-            "punishable_by_death_or_life=EXCLUDED.punishable_by_death_or_life, documents=EXCLUDED.documents, updated_at=NOW()",
+            "punishable_by_death_or_life=EXCLUDED.punishable_by_death_or_life, documents=EXCLUDED.documents, "
+            "case_status=EXCLUDED.case_status, next_hearing=EXCLUDED.next_hearing, updated_at=NOW()",
             (case["id"], case["prisoner_id"], case.get("fir_number", "UNKNOWN"), case.get("court") or "Not provided",
              json.dumps(case.get("sections", [])), case.get("custody_start"), case.get("maximum_sentence_years"),
              case.get("first_time_offender"), case.get("multiple_pending_cases"), case.get("punishable_by_death_or_life"),
-             json.dumps(case.get("documents_list", []))),
+             json.dumps(case.get("documents_list", [])), case.get("case_status", "Undertrial"),
+             case.get("next_hearing", "Not scheduled")),
         )
 
     def add_case_document(self, case_id: str, doc: dict[str, Any]) -> None:
@@ -282,13 +401,23 @@ class PostgresRepository:
         )
 
     def get_decision(self, case_id: str) -> dict[str, Any] | None:
-        return self._fallback_mock.get_decision(case_id)
+        try:
+            row = self._execute(
+                "SELECT decision FROM decisions WHERE case_id = %s ORDER BY created_at DESC LIMIT 1",
+                (case_id,),
+                fetch="one",
+            )
+            if not row:
+                return None
+            return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+        except Exception as exc:
+            logger.warning("Postgres get_decision fallback: %s", exc)
+            return self._fallback_mock.get_decision(case_id)
 
     def save_decision(self, case_id: str, decision: dict[str, Any]) -> None:
         self._fallback_mock.save_decision(case_id, decision)
         self._write(
-            "INSERT INTO decisions (case_id, rule_version, decision) VALUES (%s, %s, %s) "
-            "ON CONFLICT DO NOTHING",
+            "INSERT INTO decisions (case_id, rule_version, decision) VALUES (%s, %s, %s::jsonb)",
             (case_id, decision.get("rule_version", ""), json.dumps(decision)),
         )
 
@@ -310,29 +439,26 @@ class PostgresRepository:
     append_workflow_event = add_workflow_event
 
     def load_workflow_events(self, case_id: str) -> list[dict[str, Any]]:
-        events = self._fallback_mock.load_workflow_events(case_id)
-        if events:
-            return events
-        if not self.available:
-            return []
         try:
-            with self._lock, self._conn.cursor() as cur:
-                cur.execute(
-                    "SELECT action, actor, actor_role, note, created_at, previous_event_hash, event_hash, signature "
-                    "FROM workflow_events WHERE case_id = %s ORDER BY created_at, id",
-                    (case_id,),
-                )
+            rows = self._execute(
+                "SELECT action, actor, actor_role, note, created_at, previous_event_hash, event_hash, signature "
+                "FROM workflow_events WHERE case_id = %s ORDER BY created_at, id",
+                (case_id,),
+                fetch="all",
+            )
+            if rows is not None:
                 return [
                     {
+                        "case_id": case_id,
                         "action": row[0], "actor": row[1], "actor_id": row[1], "actor_role": row[2],
                         "note": row[3], "at": row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4]),
                         "previous_event_hash": row[5], "event_hash": row[6], "signature": row[7],
                     }
-                    for row in cur.fetchall()
+                    for row in rows
                 ]
         except Exception as exc:  # pragma: no cover - degraded path
-            logger.warning("Could not load workflow events: %s", exc)
-            return []
+            logger.warning("Could not load workflow events from Postgres: %s", exc)
+        return self._fallback_mock.load_workflow_events(case_id)
 
     def log_truth_discovery(self, case_id: str, fields: list[dict[str, Any]]) -> None:
         self._fallback_mock.log_truth_discovery(case_id, fields)
